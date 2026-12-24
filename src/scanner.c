@@ -1,177 +1,163 @@
-// https://github.com/Azganoth/tree-sitter-lua/blob/master/src/scanner.cc
-// https://github.com/MunifTanjim/tree-sitter-lua/
-// and now here
-
-#include <wctype.h>
-#include <stdio.h>
+/*
+ * Jsonnet text blocks (`|||`) and verbatim string bodies, following
+ * https://jsonnet.org/ref/spec.html#lexing. The scanner keeps no state.
+ */
 #include "tree_sitter/parser.h"
 
 enum TokenType {
-  STRING_START,
-  STRING_CONTENT,
-  STRING_END,
+    STRING_START,
+    STRING_CONTENT,
+    STRING_END,
+    VERBATIM_SINGLE_CONTENT,
+    VERBATIM_DOUBLE_CONTENT,
+    ERROR_SENTINEL,
 };
 
-static inline void consume(TSLexer *lexer) { lexer->advance(lexer, false); }
-static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
+/* Longest text block indentation that is recognized. ~keep */
+#define MAX_INDENT 1024
 
-static inline bool consume_char(char c, TSLexer *lexer) {
-  if (lexer->lookahead != c) {
-    return false;
-  }
+static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
-  consume(lexer);
-  return true;
+static void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
+
+static bool is_blank(int32_t c) { return c == ' ' || c == '\t'; }
+
+static bool is_space(int32_t c) { return is_blank(c) || c == '\r' || c == '\n'; }
+
+static bool consume_bars(TSLexer *lexer) {
+    for (int i = 0; i < 3; i++) {
+        if (lexer->lookahead != '|') {
+            return false;
+        }
+        advance(lexer);
+    }
+    return true;
 }
 
-static inline uint8_t consume_and_count_char(char c, TSLexer *lexer) {
-  uint8_t count = 0;
-  while (lexer->lookahead == c) {
-    ++count;
-    consume(lexer);
-  }
-  return count;
+static bool scan_start(TSLexer *lexer) {
+    while (is_space(lexer->lookahead)) {
+        skip(lexer);
+    }
+    if (!consume_bars(lexer)) {
+        return false;
+    }
+    if (lexer->lookahead == '-') {
+        advance(lexer);
+    }
+    return true;
 }
 
-static inline void skip_whitespaces(TSLexer *lexer) {
-  while (iswspace(lexer->lookahead)) {
-    skip(lexer);
-  }
+/*
+ * The first non-empty line sets the indentation. Every later line either is empty, starts with that indentation,
+ * or is the terminator: optional blanks followed by `|||`. The content ends before the terminator line.
+ */
+static bool scan_content(TSLexer *lexer) {
+    int32_t indent[MAX_INDENT];
+    unsigned width = 0;
+
+    while (is_blank(lexer->lookahead) || lexer->lookahead == '\r') {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '\n') {
+        return false;
+    }
+    while (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+        advance(lexer);
+    }
+    while (is_blank(lexer->lookahead)) {
+        if (width == MAX_INDENT) {
+            return false;
+        }
+        indent[width++] = lexer->lookahead;
+        advance(lexer);
+    }
+    if (width == 0) {
+        return false;
+    }
+
+    for (;;) {
+        while (lexer->lookahead != '\n') {
+            if (lexer->eof(lexer)) {
+                return false;
+            }
+            advance(lexer);
+        }
+        while (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+            advance(lexer);
+        }
+        lexer->mark_end(lexer);
+
+        unsigned matched = 0;
+        while (matched < width && lexer->lookahead == indent[matched]) {
+            advance(lexer);
+            matched++;
+        }
+        if (matched < width) {
+            while (is_blank(lexer->lookahead)) {
+                advance(lexer);
+            }
+            return consume_bars(lexer);
+        }
+    }
 }
 
-void *tree_sitter_jsonnet_external_scanner_create() { return NULL; }
+static bool scan_end(TSLexer *lexer) {
+    while (is_space(lexer->lookahead)) {
+        skip(lexer);
+    }
+    return consume_bars(lexer);
+}
+
+/* A doubled quote stands for one quote character; a single one closes the string. */
+static bool scan_verbatim(TSLexer *lexer, int32_t quote) {
+    bool has_content = false;
+    while (!lexer->eof(lexer)) {
+        if (lexer->lookahead == quote) {
+            lexer->mark_end(lexer);
+            advance(lexer);
+            if (lexer->lookahead != quote) {
+                return has_content;
+            }
+        }
+        advance(lexer);
+        has_content = true;
+    }
+    lexer->mark_end(lexer);
+    return has_content;
+}
+
+void *tree_sitter_jsonnet_external_scanner_create(void) { return NULL; }
+
 void tree_sitter_jsonnet_external_scanner_destroy(void *payload) {}
 
-enum InsideNode { INSIDE_NONE,  INSIDE_STRING };
+unsigned tree_sitter_jsonnet_external_scanner_serialize(void *payload, char *buffer) { return 0; }
 
-uint8_t inside_node = INSIDE_NONE;
-char ending_char = 0;
-uint8_t level_count = 0;
-
-static inline void reset_state() {
-  inside_node = INSIDE_NONE;
-  ending_char = 0;
-  level_count = 0;
-}
-
-unsigned tree_sitter_jsonnet_external_scanner_serialize(void *payload, char *buffer) {
-  buffer[0] = inside_node;
-  buffer[1] = ending_char;
-  buffer[2] = level_count;
-  return 3;
-}
-
-void tree_sitter_jsonnet_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
-  if (length == 0) return;
-  inside_node = buffer[0];
-  if (length == 1) return;
-  ending_char = buffer[1];
-  if (length == 2) return;
-  level_count = buffer[2];
-}
-
-static bool scan_block_start(TSLexer *lexer) {
-  if (consume_char('|', lexer) && consume_char('|', lexer) && consume_char('|', lexer)) {
-    consume_char('-', lexer); // (optional)
-    return true;
-  }
-
-  return false;
-}
-
-static bool scan_block_end(TSLexer *lexer) {
-  if (consume_char('|', lexer) && consume_char('|', lexer) && consume_char('|', lexer)) {
-    return true;
-  }
-
-  return false;
-}
-
-static bool scan_block_content(TSLexer *lexer) {
-  while (lexer->lookahead != 0) {
-    if (lexer->lookahead == '|') {
-      lexer->mark_end(lexer);
-
-      if (scan_block_end(lexer)) {
-        return true;
-      }
-    } else {
-      consume(lexer);
-    }
-  }
-
-  return false;
-}
-
-static bool scan_string_start(TSLexer *lexer) {
-  if (lexer->lookahead == '"' || lexer->lookahead == '\'') {
-    inside_node = INSIDE_STRING;
-    ending_char = lexer->lookahead;
-    consume(lexer);
-    return true;
-  }
-
-  if (scan_block_start(lexer)) {
-    inside_node = INSIDE_STRING;
-    return true;
-  }
-
-  return false;
-}
-
-static bool scan_string_end(TSLexer *lexer) {
-  if (ending_char == 0) { // block string
-    return scan_block_end(lexer);
-  }
-
-  if (consume_char(ending_char, lexer)) {
-    return true;
-  }
-
-  return false;
-}
-
-static bool scan_string_content(TSLexer *lexer) {
-  if (ending_char == 0) { // block string
-    return scan_block_content(lexer);
-  }
-
-  while (lexer->lookahead != '\n' && lexer->lookahead != 0 && lexer->lookahead != ending_char) {
-    while (consume_char('\\', lexer) && consume_char('z', lexer)) continue;
-
-    if (lexer->lookahead == 0) {
-      return true;
-    }
-
-    consume(lexer);
-  }
-
-  return true;
-}
+void tree_sitter_jsonnet_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {}
 
 bool tree_sitter_jsonnet_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
-  if (inside_node == INSIDE_STRING) {
-    if (valid_symbols[STRING_END] && scan_string_end(lexer)) {
-      reset_state();
-      lexer->result_symbol = STRING_END;
-      return true;
+    /* Every symbol is valid during error recovery; leave that to the internal lexer. */
+    if (valid_symbols[ERROR_SENTINEL]) {
+        return false;
     }
-
-    if (valid_symbols[STRING_CONTENT] && scan_string_content(lexer)) {
-      lexer->result_symbol = STRING_CONTENT;
-      return true;
+    if (valid_symbols[VERBATIM_SINGLE_CONTENT]) {
+        lexer->result_symbol = VERBATIM_SINGLE_CONTENT;
+        return scan_verbatim(lexer, '\'');
     }
-
+    if (valid_symbols[VERBATIM_DOUBLE_CONTENT]) {
+        lexer->result_symbol = VERBATIM_DOUBLE_CONTENT;
+        return scan_verbatim(lexer, '"');
+    }
+    if (valid_symbols[STRING_CONTENT]) {
+        lexer->result_symbol = STRING_CONTENT;
+        return scan_content(lexer);
+    }
+    if (valid_symbols[STRING_END]) {
+        lexer->result_symbol = STRING_END;
+        return scan_end(lexer);
+    }
+    if (valid_symbols[STRING_START]) {
+        lexer->result_symbol = STRING_START;
+        return scan_start(lexer);
+    }
     return false;
-  }
-
-  skip_whitespaces(lexer);
-
-  if (valid_symbols[STRING_START] && scan_string_start(lexer)) {
-    lexer->result_symbol = STRING_START;
-    return true;
-  }
-
-
-  return false;
 }

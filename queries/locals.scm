@@ -1,18 +1,18 @@
-(parenthesis) @scope
-(anonymous_function) @scope
-(object) @scope
-(field) @scope
-(local_bind) @scope
+[
+  (parenthesis)
+  (anonymous_function)
+  (object)
+  (field)
+  (local_bind)
+] @local.scope
 
 (field
-  function: (fieldname (id)  @definition.function)
-  (#set! "definition.function.scope" "parent")
-)
+  function: (fieldname (id) @local.definition))
 
-(bind (id)  @definition.var)
-(bind function: (id)  @definition.function)
+(bind (id) @local.definition)
 
-(param (id) @definition.parameter)
+(bind function: (id) @local.definition)
 
-(id) @reference
-;(fieldname (id) (#is-not? local))
+(param identifier: (id) @local.definition)
+
+(id) @local.reference

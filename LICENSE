@@ -1,6 +1,11 @@
 MIT License
 
 Copyright (c) 2022 Sourcegraph
+Copyright (c) 2014 Max Brunsfeld (number rule in grammar.js, from tree-sitter-json)
+Copyright (c) 2021 Munif Tanjim (earlier src/scanner.c, from tree-sitter-lua)
+Copyright (c) 2022 Ademir José Ferreira Júnior (earlier src/scanner.c, from tree-sitter-lua)
+Copyright 2025-2026 Kreuzberg, Inc. (queries/tags.scm)
+Copyright (c) 2026 Grammar Grove contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

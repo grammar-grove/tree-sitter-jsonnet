@@ -68,11 +68,11 @@ Parses example 2
 ======================
 
 {
-  person1: {
-    name: "Alice",
-    welcome: "Hello " + self.name + "!",
+  base: {
+    region: "north",
+    label: "zone " + self.region + "-a",
   },
-  person2: self.person1 { name: "Bob" },
+  copy: self.base { region: "south" },
 }
 
 ---

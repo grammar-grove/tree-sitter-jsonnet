@@ -79,11 +79,12 @@
 [
   (import)
   (importstr)
+  (importbin)
 ] @include
 
 ; References
 
-; Make reference same color as parameter 
+; Make reference same color as parameter
 ; (may incur performance issues on big files)
 ; Depends on locals.scm
 ((id) @parameter.reference

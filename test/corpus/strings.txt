@@ -1,0 +1,168 @@
+===
+Text block as a field value
+===
+
+{
+  thing: |||
+    foo
+  |||
+}
+
+---
+
+(document
+  (object
+    (member
+      (field
+        (fieldname
+          (id))
+        (string
+          (string_start)
+          (string_content)
+          (string_end))))))
+
+===
+Trimmed text block
+===
+
+[|||-
+  one
+
+  two
+|||, 1]
+
+---
+
+(document
+  (array
+    (string
+      (string_start)
+      (string_content)
+      (string_end))
+    (number)))
+
+===
+Bars inside a text block are content
+===
+
+|||
+  a ||| b
+   |||
+|||
+
+---
+
+(document
+  (string
+    (string_start)
+    (string_content)
+    (string_end)))
+
+===
+Unindented text block is an error
+:error
+===
+
+|||
+foo
+|||
+
+---
+
+===
+Verbatim strings
+===
+
+[@"C:\", @"say ""hi""", @'it''s', @"", @'']
+
+---
+
+(document
+  (array
+    (string
+      (string_start)
+      (string_content)
+      (string_end))
+    (string
+      (string_start)
+      (string_content)
+      (string_end))
+    (string
+      (string_start)
+      (string_content)
+      (string_end))
+    (string
+      (string_start)
+      (string_end))
+    (string
+      (string_start)
+      (string_end))))
+
+===
+Escapes and newlines in quoted strings
+===
+
+['it\'s', "a
+// b # c /* d", "\u00e9"]
+
+---
+
+(document
+  (array
+    (string
+      (string_start)
+      (string_content
+        (escape_sequence))
+      (string_end))
+    (string
+      (string_start)
+      (string_content)
+      (string_end))
+    (string
+      (string_start)
+      (string_content
+        (escape_sequence))
+      (string_end))))
+
+===
+Slices with an empty end bound
+===
+
+[a[::2], a[1::2], a[1:2:3]]
+
+---
+
+(document
+  (array
+    (indexing
+      (id)
+      (number))
+    (indexing
+      (id)
+      (number)
+      (number))
+    (indexing
+      (id)
+      (number)
+      (number)
+      (number))))
+
+===
+Block comments and importbin
+===
+
+/* a ** b */ [importbin "x.bin", /**/ 1 /* c **/]
+
+---
+
+(document
+  (comment)
+  (array
+    (importbin
+      (string
+        (string_start)
+        (string_content)
+        (string_end)))
+    (comment)
+    (number)
+    (comment)))

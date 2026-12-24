@@ -29,9 +29,9 @@ local a = 'a';
 Resolve expr in fieldname key 2
 ===============================
 
-local prefix = 'Happy Hour ';
+local stem = 'replica-';
 {
-  [prefix + 'Mimosa']: 'Champagne',
+  [stem + 'db']: 'primary',
 }
 
 ---
@@ -65,15 +65,15 @@ local prefix = 'Happy Hour ';
 Resolve expr in fieldname key 3
 ===============================
 
-local Margarita(salted) = {
-  [if salted then 'garnish']: 'Salt',
-  ingredients: [
-    { kind: 'Tequila Blanco', qty: 2 },
+local service(public) = {
+  [if public then 'ingress']: 'on',
+  ports: [
+    { protocol: 'TCP', number: 8080 },
   ],
 };
 {
-  Margarita: Margarita(true),
-  'Margarita Unsalted': Margarita(false),
+  web: service(true),
+  'internal api': service(false),
 }
 
 ---

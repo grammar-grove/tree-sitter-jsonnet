@@ -1,0 +1,30 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "jsonnet",
+      "camelcase": "Jsonnet",
+      "title": "Jsonnet",
+      "scope": "source.jsonnet",
+      "path": ".",
+      "file-types": ["jsonnet", "libsonnet"],
+      "highlights": "queries/highlights.scm",
+      "locals": "queries/locals.scm",
+      "tags": "queries/tags.scm",
+      "injection-regex": "^jsonnet$"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Jsonnet grammar for tree-sitter",
+    "authors": [
+      {
+        "name": "TJ DeVries"
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/grammar-grove/tree-sitter-jsonnet"
+    }
+  }
+}
