@@ -268,3 +268,31 @@ Implicit plus with empty object
   (implicit_plus
     (parenthesis (object))
     (object)))
+
+================================================================================
+Object extension binds tighter than operators
+================================================================================
+
+a + b {x: 1} + -c {}
+
+--------------------------------------------------------------------------------
+
+(document
+  (binary
+    (binary
+      (id)
+      (additive)
+      (implicit_plus
+        (id)
+        (object
+          (member
+            (field
+              (fieldname
+                (id))
+              (number))))))
+    (additive)
+    (unary
+      (unaryop)
+      (implicit_plus
+        (id)
+        (object)))))

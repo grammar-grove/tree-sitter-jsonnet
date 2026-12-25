@@ -179,7 +179,8 @@ module.exports = grammar({
 
     unaryop: () => choice("-", "+", "!", "~"),
 
-    implicit_plus: ($) => seq($._expr, $.object),
+    // `e { }` is a postfix form like a call: `a + b {}` is `a + (b {})`.
+    implicit_plus: ($) => prec(PREC.application_indexing, seq($._expr, $.object)),
 
     anonymous_function: ($) =>
       prec.right(seq("function", "(", optional(field("params", $.params)), ")", field("body", $._expr))),
