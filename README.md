@@ -12,8 +12,8 @@ merged in by hand; the [polyrepo](https://github.com/grammar-grove/polyrepo) rec
 
 ## Limitations
 
-A file that opens many strings or block comments and closes none takes time quadratic in its size: each opener is
-scanned to the end of the file before it is reported as an error.
+Some invalid files take time quadratic in their size. When strings holding `/*` follow one another with no operator
+between them, error recovery reads each `/*` as the start of a comment and scans to the end of the file.
 
 ## Use
 
